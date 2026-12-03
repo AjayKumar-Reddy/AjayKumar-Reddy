@@ -243,7 +243,7 @@ ZZ = VIOLET
 DESK_Y = 17                 # desk surface row
 KB_X0, KB_X1 = 25, 34       # laptop base / keyboard
 HINGE = (34, 16)
-MUG_X = 19                  # mug sits just left of the laptop, near the keyboard
+MUG_X = 30                  # mug stands beside the laptop on the far side, so the base hides its bottom
 
 
 def furniture(c):
@@ -267,6 +267,14 @@ def body_upright(c):
     c.rect(7, 9, 9, 17, SKIN)                     # torso
 
 
+def body_lean(c):
+    """Leaning in towards the screen while working."""
+    for dx in range(3):
+        c.line(7 + dx, 17, 9 + dx, 9, SKIN)      # torso tilted forward
+    c.disc(12.5, 5.5, 2.6, SKIN)                  # head pushed forward
+    c.clear(14, 6)                                # eye looking down at the screen
+
+
 def body_asleep(c):
     c.line(7, 17, 12, 12, SKIN, 2)                # torso leaning forward
     c.line(8, 17, 13, 12, SKIN)
@@ -285,7 +293,7 @@ def laptop(c, state, glow=False):
     elif state == "half":
         c.line(hx, 15, hx - 6, 10, LAPTOP)
     else:
-        c.line(hx, 15, hx + 2, 6, LAPTOP, 2)      # open screen, tilted back
+        c.line(hx, 15, hx + 2, 6, LAPTOP)         # open screen, tilted back (same weight as the base)
 
 
 def mug(c, x=MUG_X, y=13):
@@ -302,20 +310,19 @@ def steam(c, phase, x, y):
 
 
 def arm_type(c, key):
-    """Shoulder -> elbow -> forearm along the keyboard; one finger presses `key`."""
-    c.line(9, 10, 11, 14, SKIN)                   # upper arm
-    c.line(11, 14, 24, 14, SKIN)                  # forearm hovering over the mug & keys
-    c.rect(24, 14, 26, 14, SKIN)                  # hand
-    if key is None:
-        c.dot(27, 15, SKIN)
+    """Leaning pose: elbow bent, forearm sloping down to the keys, one finger taps `key`."""
+    c.line(11, 10, 13, 14, SKIN)                  # upper arm
+    if key is None:                               # finger lifted between taps
+        c.line(13, 14, 25, 14, SKIN)
     else:
-        c.dot(key, 15, SKIN)                      # finger down on the key
+        c.line(13, 14, key - 1, 15, SKIN)         # forearm + hand resting on the keyboard
+        c.dot(key, 15, SKIN)                      # fingertip on the key
         c.dot(key, 16, KEYHIT)                    # key lights up
 
 
 def arm_reach(c):
-    c.line(9, 10, 11, 14, SKIN)
-    c.line(11, 14, MUG_X - 2, 14, SKIN)           # hand closes on the mug handle
+    c.line(11, 10, 13, 14, SKIN)
+    c.line(13, 14, MUG_X - 2, 14, SKIN)           # hand closes on the mug handle
 
 
 def arm_drink(c):
@@ -356,15 +363,16 @@ def day_frames():
         legs(c)
         if pose == "sleep":
             body_asleep(c)
+        elif pose in ("type", "reach"):
+            body_lean(c)
+            arm_type(c, key) if pose == "type" else arm_reach(c)
         else:
             body_upright(c)
             if pose == "rest":
                 c.line(9, 10, 11, 14, SKIN)
                 c.line(11, 14, 16, 15, SKIN)
-            elif pose == "type":
-                arm_type(c, key)
-            elif pose == "reach":
-                arm_reach(c)
+            elif pose in ("type", "reach"):
+                pass
             elif pose == "drink":
                 arm_drink(c)
                 c.clear(11, 4)
@@ -380,7 +388,7 @@ def day_frames():
     f(.2, 0, lap="half", st=1)
     f(.4, 0, st=0, cursor=True)
     # 2. shipping code — fingers hit keys, lines appear
-    keys = [27, 30, 28, 32, 29, 31]
+    keys = [26, 28, 25, 27, 26, 28]
     n = 0
     for i in range(12):
         if i % 2 == 1:
