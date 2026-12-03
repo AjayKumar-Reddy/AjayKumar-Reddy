@@ -1,58 +1,27 @@
 <div align="center">
 
-<img src="./assets/header.svg" width="100%" alt="Ajay Kumar S — Software Engineer">
-
-</div>
-
-<div align="center">
-<img src="./assets/about-card.svg" width="95%" alt="Ajay Kumar S — Engineering Terminal &amp; Cyber Robot Unit">
-</div>
-
-<br>
-
-<div align="center">
-<img src="./assets/tech-grid.svg" width="95%" alt="Technical Proficiencies &amp; Toolkit">
-</div>
-
-<br>
-
-<div align="center">
-<img src="./assets/projects-card.svg" width="95%" alt="Featured Flagship Projects">
-</div>
-
-<br>
-
-<div align="center">
-  <img src="./assets/stats-banner.svg" width="85%" alt="GitHub Telemetry &amp; Analytics">
-
-  <br><br>
-
-  <img src="https://github-readme-stats.vercel.app/api?username=AjayKumar-Reddy&show_icons=true&bg_color=0a1628&title_color=3b82f6&text_color=e2e8f0&icon_color=60a5fa&border_color=1e3a5f&border_radius=10&hide_border=false" alt="Ajay's GitHub Stats" />
-
-  <br><br>
-
-  <img src="https://github-readme-streak-stats.herokuapp.com/?user=AjayKumar-Reddy&background=0a1628&ring=3b82f6&fire=60a5fa&currStreakLabel=e2e8f0&border=1e3a5f&stroke=3b82f6&currStreakNum=60a5fa&sideNums=e2e8f0&sideLabels=94a3b8&dates=64748b&border_radius=10" alt="Ajay's GitHub Streak" />
-
-</div>
+<img src="./assets/header.svg" width="100%" alt="Ajay Kumar S — Software Engineer building scalable distributed systems and AI-powered products. B.Tech Information Science, MSRIT Bangalore, CGPA 9.32.">
+<img src="./assets/architecture.svg" width="100%" alt="Tech stack — client, edge, services, messaging, AI, data, platform and languages">
+<img src="./assets/section-projects.svg" width="100%" alt="Projects">
+<img src="./assets/project-msr-insight.svg" width="100%" alt="MSR Insight — analytics and RAG-powered AI platform">
+<img src="./assets/project-job-portal.svg" width="100%" alt="Job Portal — event-driven microservices recruitment engine">
+<img src="./assets/section-observability.svg" width="100%" alt="GitHub activity">
 
 <br><br>
 
-<div align="center">
-<img src="./assets/connect-header.svg" width="75%" alt="Connect &amp; Collaborate">
-</div>
+<img height="165" src="https://github-profile-summary-cards.vercel.app/api/cards/stats?username=AjayKumar-Reddy&theme=github_dark" alt="GitHub stats">
+<img height="165" src="https://streak-stats.demolab.com/?user=AjayKumar-Reddy&background=0d1117&border=30363d&ring=a371f7&fire=58a6ff&currStreakNum=e6edf3&sideNums=e6edf3&currStreakLabel=58a6ff&sideLabels=9198a1&dates=6e7681&stroke=30363d&border_radius=6" alt="GitHub streak">
 
-<br>
-
-<div align="center">
-  <a href="mailto:akumar23755@gmail.com"><img src="./assets/btn-email.svg" width="31%" alt="Direct Email"></a>
-  &nbsp;
-  <a href="https://www.linkedin.com/in/ajay-kumar-reddy7411/"><img src="./assets/btn-linkedin.svg" width="31%" alt="LinkedIn Profile"></a>
-  &nbsp;
-  <a href="https://fun-ai-portfolio.vercel.app"><img src="./assets/btn-portfolio.svg" width="31%" alt="Live Portfolio"></a>
-</div>
+<img src="./assets/section-connect.svg" width="100%" alt="Let's connect">
 
 <br><br>
 
-<div align="center">
-<img src="./assets/footer.svg" width="100%" alt="Footer">
+<a href="mailto:akumar23755@gmail.com"><img src="./assets/btn-email.svg" width="32%" alt="Email"></a>
+<a href="https://www.linkedin.com/in/ajay-kumar-reddy7411/"><img src="./assets/btn-linkedin.svg" width="32%" alt="LinkedIn"></a>
+<a href="https://fun-ai-portfolio.vercel.app"><img src="./assets/btn-portfolio.svg" width="32%" alt="Portfolio"></a>
+
+<br><br>
+
+<img src="./assets/footer.svg" width="100%" alt="Thanks for stopping by">
+
 </div>
