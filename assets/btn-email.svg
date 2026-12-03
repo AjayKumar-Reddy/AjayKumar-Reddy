@@ -6,6 +6,8 @@
   .pulse { animation: pulse 3s ease-in-out infinite; }
   .rise { animation: rise .9s ease-out both; }
   .wave { animation: wave 4.5s ease-in-out infinite; }
+  .shine { animation: shine 5s ease-in-out infinite; }
+  @keyframes shine { 0%,60%,100% { opacity: 1; } 75% { opacity: .5; } }
   .ld { animation: ld 1.6s ease-in-out infinite; }
   .nudge { animation: nudge 1.8s ease-in-out infinite; }
   .drip { animation: drip 1.4s linear infinite; }

@@ -61,6 +61,8 @@ def svg(w, h, body, top=0):
   .pulse {{ animation: pulse 3s ease-in-out infinite; }}
   .rise {{ animation: rise .9s ease-out both; }}
   .wave {{ animation: wave 4.5s ease-in-out infinite; }}
+  .shine {{ animation: shine 5s ease-in-out infinite; }}
+  @keyframes shine {{ 0%,60%,100% {{ opacity: 1; }} 75% {{ opacity: .5; }} }}
   .ld {{ animation: ld 1.6s ease-in-out infinite; }}
   .nudge {{ animation: nudge 1.8s ease-in-out infinite; }}
   .drip {{ animation: drip 1.4s linear infinite; }}
@@ -189,87 +191,312 @@ def tspans(x, y, parts, size, weight=400, cls="sans"):
 
 import math
 
-
-def _mix(c1, c2, t):
-    a = [int(c1[k:k+2], 16) for k in (1, 3, 5)]
-    b = [int(c2[k:k+2], 16) for k in (1, 3, 5)]
-    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(a, b))
-
-
-def _seg(px, py, ax, ay, bx, by):
-    vx, vy = bx - ax, by - ay
-    t = max(0, min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy)))
-    return math.hypot(px - ax - t * vx, py - ay - t * vy), t
-
-CL_JIT = [0, 7, -5, 3, -7, 5, -2, 6, -4, 2, -6, 4]
-CL_LEN = [.98, .8, .94, .84, 1.0, .78, .92, .87, .97, .82, .9, .95]
-
-def shape_claude(x, y):
-    if math.hypot(x, y) < .2:
-        return True
-    for k in range(12):
-        a = math.radians(k * 30 + CL_JIT[k] - 90)
-        L = CL_LEN[k]
-        d, t = _seg(x, y, 0, 0, L * math.cos(a), L * math.sin(a))
-        if d < .135 - .075 * t:
-            return True
-    return False
-
-def shape_gemini(x, y):
-    p = .58
-    return (abs(x) ** p + abs(y) ** p) ** (1 / p) <= .98
-
-def shape_chatgpt(x, y):
-    if math.hypot(x, y) < .3:
-        return False
-    for k in range(6):
-        t = math.radians(k * 60 + 30)
-        d = math.hypot(x - .42 * math.cos(t), y - .42 * math.sin(t))
-        if abs(d - .45) < .06:
-            return True
-    return False
-
-def shape_grok(x, y):
-    r, a = math.hypot(x, y), math.degrees(math.atan2(y, x))
-    d, _ = _seg(x, y, -.92, .92, .92, -.92)
-    if d < .1:
-        return True
-    gap = min(abs((a + 45 + 180) % 360 - 180), abs((a - 135 + 180) % 360 - 180))
-    return .56 < r < .76 and gap > 32
+# ---------------------------------------------------------------------
+# Dot-matrix pixel helpers
+# ---------------------------------------------------------------------
+GW, GH = 48, 28          # grid size of the animation display
 
 
-def dotlogo(cx, cy, shape, color, n=23, sp=3.7, r=1.3):
-    """Render a shape as an LED dot-matrix; lit dots shimmer in a diagonal wave."""
-    off, bands = "", {}
+class Canvas:
+    """A frame of lit dots: {(x, y): colour}."""
+
+    def __init__(self):
+        self.px = {}
+
+    def dot(self, x, y, c):
+        if 0 <= x < GW and 0 <= y < GH:
+            self.px[(int(x), int(y))] = c
+
+    def clear(self, x, y):
+        self.px.pop((int(x), int(y)), None)
+
+    def rect(self, x0, y0, x1, y1, c):
+        for x in range(x0, x1 + 1):
+            for y in range(y0, y1 + 1):
+                self.dot(x, y, c)
+
+    def line(self, x0, y0, x1, y1, c, t=1):
+        n = max(abs(x1 - x0), abs(y1 - y0), 1)
+        for i in range(n + 1):
+            x = round(x0 + (x1 - x0) * i / n)
+            y = round(y0 + (y1 - y0) * i / n)
+            for dx in range(t):
+                self.dot(x + dx, y, c)
+
+    def disc(self, cx, cy, r, c):
+        for x in range(int(cx - r) - 1, int(cx + r) + 2):
+            for y in range(int(cy - r) - 1, int(cy + r) + 2):
+                if (x - cx) ** 2 + (y - cy) ** 2 <= r * r:
+                    self.dot(x, y, c)
+
+
+SKIN = "#c9d1d9"
+FURN = "#484f58"
+LAPTOP = BLUE
+KEYHIT = "#ffffff"
+MUG = AMBER
+STEAM = "#8b949e"
+CODE = [GREEN, CYAN, VIOLET, BLUE, GREEN, CYAN]
+ZZ = VIOLET
+
+# Layout (side view, person on the left facing right)
+DESK_Y = 17                 # desk surface row
+KB_X0, KB_X1 = 25, 34       # laptop base / keyboard
+HINGE = (34, 16)
+MUG_X = 19                  # mug sits just left of the laptop, near the keyboard
+
+
+def furniture(c):
+    c.rect(18, DESK_Y, 45, DESK_Y, FURN)          # desk top
+    c.rect(20, DESK_Y + 1, 20, 27, FURN)          # desk legs
+    c.rect(43, DESK_Y + 1, 43, 27, FURN)
+    c.rect(3, 19, 11, 19, FURN)                   # seat
+    c.rect(3, 9, 3, 19, FURN)                     # chair back
+    c.rect(7, 20, 7, 27, FURN)                    # chair leg
+
+
+def legs(c):
+    c.rect(8, 17, 16, 18, SKIN)                   # thigh
+    c.rect(15, 19, 16, 26, SKIN)                  # shin
+    c.rect(15, 26, 18, 26, SKIN)                  # foot
+
+
+def body_upright(c):
+    c.disc(9, 5, 2.6, SKIN)                       # head
+    c.clear(11, 4)                                # eye
+    c.rect(7, 9, 9, 17, SKIN)                     # torso
+
+
+def body_asleep(c):
+    c.line(7, 17, 12, 12, SKIN, 2)                # torso leaning forward
+    c.line(8, 17, 13, 12, SKIN)
+    c.line(12, 12, 14, 15, SKIN)                  # upper arm down to the desk
+    c.rect(13, 15, 18, 16, SKIN)                  # folded arms on the desk
+    c.disc(16, 11.8, 2.4, SKIN)                   # head resting on the arms
+    c.clear(17, 12)                               # closed eye (a dash)
+    c.clear(18, 12)
+
+
+def laptop(c, state, glow=False):
+    c.rect(KB_X0, 16, KB_X1, 16, LAPTOP)          # base / keyboard
+    hx, hy = HINGE
+    if state == "closed":
+        c.rect(KB_X0, 15, KB_X1, 15, LAPTOP)
+    elif state == "half":
+        c.line(hx, 15, hx - 6, 10, LAPTOP)
+    else:
+        c.line(hx, 15, hx + 2, 6, LAPTOP, 2)      # open screen, tilted back
+
+
+def mug(c, x=MUG_X, y=13):
+    """Mug: 3 wide x 4 tall, handle on the side facing the person."""
+    c.rect(x, y, x + 2, y + 3, MUG)
+    c.dot(x - 1, y + 1, MUG)
+    c.dot(x - 1, y + 2, MUG)
+
+
+def steam(c, phase, x, y):
+    pts = [(0, 0), (1, -2), (0, -4)] if phase == 0 else [(1, 0), (0, -2), (1, -4)]
+    for dx, dy in pts:
+        c.dot(x + dx, y + dy, STEAM)
+
+
+def arm_type(c, key):
+    """Shoulder -> elbow -> forearm along the keyboard; one finger presses `key`."""
+    c.line(9, 10, 11, 14, SKIN)                   # upper arm
+    c.line(11, 14, 24, 14, SKIN)                  # forearm hovering over the mug & keys
+    c.rect(24, 14, 26, 14, SKIN)                  # hand
+    if key is None:
+        c.dot(27, 15, SKIN)
+    else:
+        c.dot(key, 15, SKIN)                      # finger down on the key
+        c.dot(key, 16, KEYHIT)                    # key lights up
+
+
+def arm_reach(c):
+    c.line(9, 10, 11, 14, SKIN)
+    c.line(11, 14, MUG_X - 2, 14, SKIN)           # hand closes on the mug handle
+
+
+def arm_drink(c):
+    c.line(9, 10, 12, 13, SKIN)                   # elbow out
+    c.line(12, 13, 12, 7, SKIN)                   # forearm up to the face
+    mug(c, 12, 4)
+
+
+def code(c, n, cursor=False):
+    widths = [7, 5, 9, 4, 8, 6]
     for i in range(n):
-        for j in range(n):
-            x, y = -1 + 2 * j / (n - 1), -1 + 2 * i / (n - 1)
-            px, py = cx + (j - (n - 1) / 2) * sp, cy + (i - (n - 1) / 2) * sp
-            if shape(x, y):
-                col = color(x, y) if callable(color) else color
-                bands.setdefault(i + j, []).append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="{r}" fill="{col}"/>')
-            else:
-                off += f'<circle cx="{px:.1f}" cy="{py:.1f}" r="{r*.7:.2f}" fill="#ffffff" fill-opacity=".07"/>'
-    lit = "".join(f'<g class="wave" style="animation-delay:{band*.09:.2f}s">{"".join(c)}</g>' for band, c in sorted(bands.items()))
-    return off + lit
+        ind = 1 if i in (1, 2, 4) else 0
+        c.rect(37 + ind, 2 + i * 2, 37 + ind + widths[i], 2 + i * 2, CODE[i])
+    if cursor:
+        i = n
+        c.dot(37 + (1 if i in (1, 2, 4) else 0), 2 + i * 2, KEYHIT)
 
 
-def ai_tiles():
-    gem = lambda x, y: (_mix("#4796e3", "#9177c7", (x + y + 2) / 4 * 1.6) if (x + y) < .5
-                        else _mix("#9177c7", "#ca6673", ((x + y) - .5) / 1.5))
-    tiles = [("Claude", shape_claude, "#d97757"), ("Gemini", shape_gemini, gem),
-             ("ChatGPT", shape_chatgpt, "#10a37f"), ("Grok", shape_grok, TEXT)]
-    s = ""
-    tw, th, gap, x0, y0 = 164, 128, 16, 600, 74
-    for k, (name, fn, col) in enumerate(tiles):
-        x = x0 + (k % 2) * (tw + gap)
-        y = y0 + (k // 2) * (th + gap)
-        glow = col if isinstance(col, str) else "#9177c7"
-        s += glass(x, y, tw, th, 14)
-        s += f'<circle cx="{x+tw/2}" cy="{y+56}" r="34" fill="{glow}" fill-opacity=".14" filter="url(#soft)"/>'
-        s += dotlogo(x + tw / 2, y + 56, fn, col)
-        s += text(x + tw / 2, y + 116, name, 11.5, MUTED, anchor="middle", weight=500, ls=.5)
+def zee(c, x, y):
+    c.rect(x, y, x + 3, y, ZZ)
+    c.dot(x + 2, y + 1, ZZ)
+    c.dot(x + 1, y + 2, ZZ)
+    c.rect(x, y + 3, x + 3, y + 3, ZZ)
+
+
+def day_frames():
+    """[(canvas, seconds, phase)] — open laptop, code, coffee, sleep, repeat."""
+    F = []
+
+    def f(sec, phase, pose="rest", lap="open", key=None, lines=0, cursor=False, cup="desk", st=None, zs=()):
+        c = Canvas()
+        furniture(c)
+        if cup == "desk":
+            mug(c)
+            if st is not None:
+                steam(c, st, MUG_X + 1, 11)
+        laptop(c, lap)
+        legs(c)
+        if pose == "sleep":
+            body_asleep(c)
+        else:
+            body_upright(c)
+            if pose == "rest":
+                c.line(9, 10, 11, 14, SKIN)
+                c.line(11, 14, 16, 15, SKIN)
+            elif pose == "type":
+                arm_type(c, key)
+            elif pose == "reach":
+                arm_reach(c)
+            elif pose == "drink":
+                arm_drink(c)
+                c.clear(11, 4)
+                if st is not None:
+                    steam(c, st, 13, 2)
+        code(c, lines, cursor)
+        for zx, zy in zs:
+            zee(c, zx, zy)
+        F.append((c, sec, phase))
+
+    # 1. booting up — lid opens
+    f(.9, 0, lap="closed", st=0)
+    f(.2, 0, lap="half", st=1)
+    f(.4, 0, st=0, cursor=True)
+    # 2. shipping code — fingers hit keys, lines appear
+    keys = [27, 30, 28, 32, 29, 31]
+    n = 0
+    for i in range(12):
+        if i % 2 == 1:
+            n += 1
+        f(.17, 1, pose="type", key=keys[i % 6], lines=n, st=(i // 2) % 2)
+        f(.09, 1, pose="type", key=None, lines=n, cursor=(i % 4 < 2), st=(i // 2) % 2)
+    f(.45, 1, lines=6, cursor=True, st=0)
+    # 3. coffee break — reach for the mug, sip, put it back
+    f(.4, 2, pose="reach", lines=6, st=1)
+    f(.6, 2, pose="drink", lines=6, cup="hand", st=0)
+    f(.6, 2, pose="drink", lines=6, cup="hand", st=1)
+    f(.4, 2, pose="reach", lines=6)
+    f(.3, 2, lines=6)
+    # 4. recharging — lid closes, head down, Zzz
+    f(.25, 3, lap="half")
+    f(.3, 3, pose="sleep", lap="closed")
+    zpos = [(21, 8), (26, 4), (31, 0)]
+    for zs in ([zpos[0]], zpos[:2], zpos, zpos[1:], [zpos[2]], []):
+        f(.5, 3, pose="sleep", lap="closed", zs=zs)
+    return F
+
+
+def day_loop(px, py, pw, ph):
+    """Glass panel with the animated dot-matrix 'a day in my life' loop."""
+    frames = day_frames()
+    total = sum(sec for _, sec, _ in frames)
+    sp, r = 6.8, 2.3
+    gx = px + (pw - (GW - 1) * sp) / 2
+    gy = py + 46
+    s = glass(px, py, pw, ph, 14)
+    s += text(px + 18, py + 28, "while (true) {", 11.5, MUTED, cls="mono")
+    # status that changes with the phase
+    phases = ["booting up", "shipping code", "coffee break", "recharging"]
+    pcol = [BLUE, GREEN, AMBER, VIOLET]
+    starts, t = [], 0.0
+    for _, sec, ph_ in frames:
+        starts.append((t, ph_))
+        t += sec
+    spans = {}
+    for (t0, ph_), (_, sec, _) in zip(starts, frames):
+        a, b_ = spans.get(ph_, (t0, t0))
+        spans[ph_] = (min(a, t0), max(b_, t0 + sec))
+
+    def show(a, b_):
+        ka, kb = a / total, b_ / total
+        if ka <= 0:
+            return f'values="1;0" keyTimes="0;{kb:.4f}"'
+        if kb >= .9999:
+            return f'values="0;1" keyTimes="0;{ka:.4f}"'
+        return f'values="0;1;0" keyTimes="0;{ka:.4f};{kb:.4f}"'
+
+    for k, name in enumerate(phases):
+        a, b_ = spans[k]
+        s += (f'<g opacity="{1 if a == 0 else 0}">'
+              f'<circle cx="{px+pw-118}" cy="{py+24}" r="3.5" fill="{pcol[k]}" class="pulse"/>'
+              + text(px + pw - 108, py + 28, name, 11.5, pcol[k], cls="mono", weight=600)
+              + f'<animate attributeName="opacity" calcMode="discrete" {show(a, b_)} dur="{total:.2f}s" repeatCount="indefinite"/></g>')
+    # LED background
+    s += (f'<pattern id="led" x="{gx - sp/2:.1f}" y="{gy - sp/2:.1f}" width="{sp}" height="{sp}" patternUnits="userSpaceOnUse">'
+          f'<circle cx="{sp/2}" cy="{sp/2}" r="{r*.75:.2f}" fill="#ffffff" fill-opacity=".06"/></pattern>')
+    s += f'<rect x="{gx - sp/2:.1f}" y="{gy - sp/2:.1f}" width="{GW*sp:.1f}" height="{GH*sp:.1f}" fill="url(#led)"/>'
+    # static dots shared by every frame, drawn once
+    common = set(frames[0][0].px.items())
+    for c, _, _ in frames[1:]:
+        common &= set(c.px.items())
+    for (x, y), col in sorted(common):
+        s += f'<circle cx="{gx + x*sp:.1f}" cy="{gy + y*sp:.1f}" r="{r}" fill="{col}"/>'
+    t = 0.0
+    for c, sec, _ in frames:
+        dots = "".join(f'<circle cx="{gx + x*sp:.1f}" cy="{gy + y*sp:.1f}" r="{r}" fill="{col}"/>'
+                       for (x, y), col in sorted(set(c.px.items()) - common))
+        s += (f'<g opacity="{1 if t == 0 else 0}">{dots}'
+              f'<animate attributeName="opacity" calcMode="discrete" {show(t, t + sec)} dur="{total:.2f}s" repeatCount="indefinite"/></g>')
+        t += sec
+    s += text(px + 18, py + ph - 16, "}", 11.5, MUTED, cls="mono")
+    # phase progress dots
+    for k in range(4):
+        a, b_ = spans[k]
+        cx = px + pw - 70 + k * 16
+        s += f'<circle cx="{cx}" cy="{py+ph-20}" r="3" fill="#ffffff" fill-opacity=".12"/>'
+        s += (f'<circle cx="{cx}" cy="{py+ph-20}" r="3" fill="{pcol[k]}" opacity="{1 if a == 0 else 0}">'
+              f'<animate attributeName="opacity" calcMode="discrete" {show(a, b_)} dur="{total:.2f}s" repeatCount="indefinite"/></circle>')
     return s
+
+
+# ---------------------------------------------------------------------
+# 5x7 dot-matrix font for the name
+# ---------------------------------------------------------------------
+FONT = {
+    "A": [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+    "J": ["..###", "...#.", "...#.", "...#.", "#..#.", "#..#.", ".##.."],
+    "Y": ["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."],
+    "K": ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"],
+    "U": ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+    "M": ["#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"],
+    "R": ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
+    "S": [".####", "#....", "#....", ".###.", "....#", "....#", "####."],
+    " ": ["....."] * 7,
+}
+
+
+def dot_text(x, y, s, sp=6.4, r=2.85, color=TEXT):
+    """LED-sign text: lit dots shimmer in a wave, unlit cells stay faintly visible."""
+    out, col0 = "", 0
+    for ch in s:
+        glyph = FONT[ch]
+        for gy, row in enumerate(glyph):
+            for gx, cell in enumerate(row):
+                cx, cy = x + (col0 + gx) * sp, y + gy * sp
+                if cell == "#":
+                    out += (f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r}" fill="{color}" class="shine" '
+                            f'style="animation-delay:{(col0 + gx) * .05:.2f}s"/>')
+                else:
+                    out += f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r*.6:.2f}" fill="#ffffff" fill-opacity=".06"/>'
+        col0 += 6
+    return out
 
 
 def hero():
@@ -279,13 +506,13 @@ def hero():
     # --- headline block
     b += '<g class="rise">'
     b += text(56, 96, "SOFTWARE ENGINEER", 12, BLUE, weight=700, ls=3)
-    b += text(52, 172, "Ajay Kumar S", 72, TEXT, weight=800, ls=-2)
+    b += dot_text(58, 124, "AJAY KUMAR S")
     b += tspans(56, 226, [("Building scalable ", MUTED), ("distributed systems", TEXT)], 22)
     b += tspans(56, 256, [("and ", MUTED), ("AI-powered", TEXT), (" products that hold up", MUTED)], 22)
     b += tspans(56, 286, [("in production.", MUTED)], 22)
     b += f'<rect x="56" y="312" width="44" height="3" rx="1.5" fill="url(#accent)"/>'
     b += "</g>"
-    b += ai_tiles()
+    b += day_loop(590, 72, 360, 276)
 
     # --- divider
     b += f'<line x1="56" y1="370" x2="944" y2="370" stroke="#ffffff" stroke-opacity=".08"/>'
